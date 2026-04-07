@@ -1,0 +1,15 @@
+// {
+//   "files.associations": {
+//     "*.html": "jinja-html"
+//   },
+//   "js/ts.validate.enabled": false,
+//   "html.validate.scripts": false
+// }
+
+
+{
+  "js/ts.validate.enabled": false,
+  "html.validate.scripts": false
+}
+
+

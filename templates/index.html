@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Fake News Detector — FSTM</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg:     #0f1117;
+      --surf:   #1a1d27;
+      --card:   #1f2333;
+      --border: rgba(255,255,255,0.07);
+      --text:   #e2e8f0;
+      --muted:  #64748b;
+      --green:  #10b981;
+      --red:    #ef4444;
+      --blue:   #3b82f6;
+      --accent: #6366f1;
+    }
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body { font-family:'DM Sans',sans-serif; background:var(--bg); color:var(--text); min-height:100vh; }
+
+    header {
+      background:var(--surf); border-bottom:1px solid var(--border);
+      padding:0 32px; height:56px;
+      display:flex; align-items:center; justify-content:space-between;
+    }
+    .logo { display:flex; align-items:center; gap:10px; font-family:'DM Mono',monospace; font-size:14px; font-weight:500; }
+    .logo-dot { width:8px; height:8px; border-radius:50%; background:var(--green); box-shadow:0 0 6px var(--green); }
+    .header-meta { font-size:12px; color:var(--muted); text-align:right; line-height:1.6; }
+
+    .container {
+      display:grid; grid-template-columns:360px 1fr;
+      gap:20px; padding:20px 32px 32px;
+      max-width:1400px; margin:0 auto;
+    }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:20px; }
+    .card-label {
+      font-family:'DM Mono',monospace; font-size:10px;
+      letter-spacing:2px; text-transform:uppercase;
+      color:var(--muted); margin-bottom:14px;
+    }
+
+    /* LEFT */
+    .left { display:flex; flex-direction:column; gap:14px; }
+
+    textarea {
+      width:100%; height:150px;
+      background:var(--surf); border:1px solid var(--border);
+      border-radius:8px; padding:12px;
+      font-family:'DM Sans',sans-serif; font-size:13px;
+      color:var(--text); resize:vertical; outline:none;
+      transition:border-color 0.2s;
+    }
+    textarea::placeholder { color:var(--muted); }
+    textarea:focus { border-color:var(--accent); }
+
+    .examples { display:flex; gap:6px; flex-wrap:wrap; margin-top:10px; }
+    .ex-btn {
+      font-size:11px; padding:4px 10px; border-radius:20px;
+      border:1px solid var(--border); background:transparent;
+      color:var(--muted); cursor:pointer; width:auto; margin:0;
+      font-family:'DM Sans',sans-serif; transition:all .15s;
+    }
+    .ex-btn:hover { border-color:var(--accent); color:var(--text); background:rgba(99,102,241,.1); }
+
+    .btn-analyse {
+      width:100%; margin-top:12px; padding:13px;
+      background:var(--accent); color:white; border:none;
+      border-radius:8px; font-family:'DM Sans',sans-serif;
+      font-size:14px; font-weight:600; cursor:pointer;
+      transition:opacity .2s, transform .1s;
+    }
+    .btn-analyse:hover { opacity:.88; }
+    .btn-analyse:active { transform:scale(.99); }
+
+    .result-box {
+      text-align:center; padding:24px 20px;
+      border-radius:12px; background:var(--card);
+      border:1px solid var(--border); transition:all .35s;
+    }
+    .result-box.fake { border-color:rgba(239,68,68,.35); background:rgba(239,68,68,.05); }
+    .result-box.real { border-color:rgba(16,185,129,.35); background:rgba(16,185,129,.05); }
+    .result-verdict { font-size:26px; font-weight:600; letter-spacing:-.5px; margin-bottom:8px; }
+    .result-verdict.fake { color:var(--red); }
+    .result-verdict.real { color:var(--green); }
+    .result-verdict.wait { color:var(--muted); font-size:16px; font-weight:400; }
+    .result-sub { font-size:12px; color:var(--muted); margin:3px 0; }
+
+    .bar-row { display:flex; align-items:center; gap:10px; margin:5px 0; }
+    .bar-lbl { font-family:'DM Mono',monospace; font-size:11px; width:42px; }
+    .bar-lbl.fake { color:var(--red); }
+    .bar-lbl.real { color:var(--green); }
+    .bar-bg { flex:1; height:7px; background:rgba(255,255,255,.06); border-radius:4px; overflow:hidden; }
+    .bar-fill { height:100%; border-radius:4px; transition:width .6s cubic-bezier(.4,0,.2,1); }
+    .bar-fill.fake { background:var(--red); }
+    .bar-fill.real { background:var(--green); }
+    .bar-pct { font-family:'DM Mono',monospace; font-size:11px; width:38px; text-align:right; color:var(--muted); }
+
+    .stats-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+    .stat-item { background:var(--surf); border-radius:8px; padding:10px 12px; }
+    .stat-val { font-size:17px; font-weight:600; }
+    .stat-lbl { font-size:11px; color:var(--muted); margin-top:1px; }
+
+    /* RIGHT */
+    .right { display:flex; flex-direction:column; gap:14px; }
+
+    .metrics-table { width:100%; border-collapse:collapse; font-size:13px; }
+    .metrics-table th { padding:9px 14px; text-align:center; font-weight:500; font-size:12px; color:var(--muted); border-bottom:1px solid var(--border); }
+    .metrics-table th.nb { color:var(--blue); }
+    .metrics-table th.rf { color:var(--green); }
+    .metrics-table td { padding:9px 14px; text-align:center; border-bottom:1px solid var(--border); font-size:13px; }
+    .metrics-table tr:last-child td { border-bottom:none; }
+    .td-name { color:var(--muted); text-align:left !important; font-size:12px; }
+    .td-nb { color:#94a3b8; }
+    .td-rf { color:var(--green); font-weight:600; }
+
+    .charts-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+    .chart-card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:18px 20px; }
+    .chart-title { font-family:'DM Mono',monospace; font-size:10px; letter-spacing:2px; text-transform:uppercase; color:var(--muted); margin-bottom:16px; }
+    .chart-wrap { position:relative; }
+
+    /* confusion */
+    .conf-header { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px; text-align:center; }
+    .conf-header span { font-family:'DM Mono',monospace; font-size:10px; color:var(--muted); letter-spacing:1px; }
+    .conf-matrix { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+    .conf-cell { border-radius:10px; padding:16px 12px; text-align:center; }
+    .conf-cell.tp,.conf-cell.tn { background:rgba(16,185,129,.12); border:1px solid rgba(16,185,129,.25); }
+    .conf-cell.fp,.conf-cell.fn { background:rgba(239,68,68,.08);  border:1px solid rgba(239,68,68,.2); }
+    .conf-num { font-size:26px; font-weight:600; font-family:'DM Mono',monospace; }
+    .conf-num.good { color:var(--green); }
+    .conf-num.bad  { color:var(--red); }
+    .conf-tag  { font-size:10px; color:var(--muted); font-family:'DM Mono',monospace; margin-top:3px; letter-spacing:1px; }
+    .conf-desc { font-size:11px; color:var(--muted); margin-top:2px; }
+
+    .loading-txt { display:none; font-size:12px; color:var(--muted); text-align:center; margin-top:8px; }
+
+    footer { border-top:1px solid var(--border); text-align:center; padding:14px; font-size:11px; color:var(--muted); font-family:'DM Mono',monospace; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-dot"></div>
+    Fake News Detector
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- ══ LEFT ══ -->
+  <div class="left">
+    <div class="card">
+      <div class="card-label">Article à analyser</div>
+      <textarea id="articleInput" placeholder="Collez ou saisissez un article de presse ici..."></textarea>
+      <div class="examples">
+        <button class="ex-btn" onclick="loadEx('real')">Exemple réel</button>
+        <button class="ex-btn" onclick="loadEx('fake')">Exemple fake</button>
+        <button class="ex-btn" onclick="loadEx('neutral')">Article neutre</button>
+      </div>
+      <button class="btn-analyse" onclick="analyser()">Analyser l'article</button>
+      <div class="loading-txt" id="loading">Analyse en cours…</div>
+    </div>
+
+    <div class="result-box" id="resultBox">
+      <div class="result-verdict wait" id="resultVerdict">En attente d'analyse…</div>
+      <div class="result-sub" id="nbDetail"></div>
+      <div class="result-sub" id="rfDetail"></div>
+      <div style="margin-top:14px" id="progressBars"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-label">Infos Dataset</div>
+      <div class="stats-grid">
+        <div class="stat-item">
+          <div class="stat-val">{{ dataset.total | int | string | replace('0','0') }}
+            {#— formatage avec espace milliers #}
+          </div>
+          <div class="stat-lbl">Total articles</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-val" style="color:var(--red)">{{ dataset.fake }}</div>
+          <div class="stat-lbl">FAKE — {{ dataset.fake_pct }}%</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-val" style="color:var(--green)">{{ dataset.real }}</div>
+          <div class="stat-lbl">REAL — {{ dataset.real_pct }}%</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-val">{{ dataset.split }}</div>
+          <div class="stat-lbl">Train / Test split</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ RIGHT ══ -->
+  <div class="right">
+
+    <div class="card">
+      <div class="card-label">Statistiques des modèles</div>
+      <table class="metrics-table">
+        <thead>
+          <tr>
+            <th style="text-align:left">Métrique</th>
+            <th class="nb">Naive Bayes</th>
+            <th class="rf">Random Forest 🏆</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for name, vals in metrics.items() %}
+          <tr>
+            <td class="td-name">{{ name }}</td>
+            <td class="td-nb">{{ vals[0] }}%</td>
+            <td class="td-rf">{{ vals[1] }}%</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="charts-grid">
+
+      <!-- Chart 1 : NB vs RF -->
+      <div class="chart-card">
+        <div class="chart-title">NB vs RF — Métriques</div>
+        <div class="chart-wrap" style="height:200px">
+          <canvas id="chartMetrics"></canvas>
+        </div>
+      </div>
+
+      <!-- Chart 2 : Confusion matrix RF -->
+      <div class="chart-card">
+        <div class="chart-title">Matrice de confusion — Random Forest</div>
+        <div class="conf-header">
+          <span>Prédit REAL</span>
+          <span>Prédit FAKE</span>
+        </div>
+        <div class="conf-matrix">
+          <div class="conf-cell tp">
+            <div class="conf-num good">{{ "{:,}".format(confusion.tp).replace(",", " ") }}</div>
+            <div class="conf-tag">TP</div>
+            <div class="conf-desc">Réel REAL → REAL</div>
+          </div>
+          <div class="conf-cell fp">
+            <div class="conf-num bad">{{ confusion.fp }}</div>
+            <div class="conf-tag">FP</div>
+            <div class="conf-desc">Réel REAL → FAKE</div>
+          </div>
+          <div class="conf-cell fn">
+            <div class="conf-num bad">{{ confusion.fn }}</div>
+            <div class="conf-tag">FN</div>
+            <div class="conf-desc">Réel FAKE → REAL</div>
+          </div>
+          <div class="conf-cell tn">
+            <div class="conf-num good">{{ "{:,}".format(confusion.tn).replace(",", " ") }}</div>
+            <div class="conf-tag">TN</div>
+            <div class="conf-desc">Réel FAKE → FAKE</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Chart 3 : Distribution -->
+      <div class="chart-card">
+        <div class="chart-title">Distribution FAKE vs REAL</div>
+        <div class="chart-wrap" style="height:200px">
+          <canvas id="chartDist"></canvas>
+        </div>
+      </div>
+
+      <!-- Chart 4 : Feature importance -->
+      <div class="chart-card">
+        <div class="chart-title">Top 10 mots importants — Random Forest</div>
+        <div class="chart-wrap" style="height:200px">
+          <canvas id="chartFeatures"></canvas>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<footer>
+  Projet ML N°10 — Détection Fake News &nbsp;·&nbsp;
+  HIBA EL RHARRAKI &amp; ZINEB NABIH &nbsp;·&nbsp; FSTM 2025-2026
+</footer>
+
+<script>
+/* ── DONNÉES INJECTÉES PAR FLASK/JINJA2 ── */
+/* Isolées dans un seul objet pour éviter les conflits de noms JS */
+window.CHART_DATA = {
+  nb_vals  : {{ metrics.values() | map(attribute=0) | list | tojson }},
+  rf_vals  : {{ metrics.values() | map(attribute=1) | list | tojson }},
+  labels   : {{ metrics.keys()   | list | tojson }},
+  feat_labels : {{ features['labels'] | tojson }},
+  feat_values : {{ features['values'] | tojson }},
+  ds_fake  : {{ dataset.fake }},
+  ds_real  : {{ dataset.real }}
+};
+
+/* ── EXEMPLES RAPIDES ── */
+const EXAMPLES = {
+  real:    "The Federal Reserve held interest rates steady on Wednesday, citing continued progress on inflation while signaling it remains in no hurry to resume cutting borrowing costs.",
+  fake:    "BREAKING: Secret documents CONFIRM that 5G towers are being used to control citizens minds!! Share before it gets DELETED! The mainstream media won't tell you the TRUTH!!!",
+  neutral: "Scientists at MIT published a new study examining the effects of sleep deprivation on cognitive performance, conducted over six months with 200 participants."
+};
+function loadEx(type) {
+  document.getElementById('articleInput').value = EXAMPLES[type];
+}
+
+/* ── ANALYSE ── */
+async function analyser() {
+  const article = document.getElementById('articleInput').value.trim();
+  if (article.length < 10) { alert('Article trop court !'); return; }
+
+  document.getElementById('loading').style.display = 'block';
+  document.getElementById('resultVerdict').textContent = 'Analyse…';
+
+  const res  = await fetch('/predict', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ article })
+  });
+  const data = await res.json();
+  document.getElementById('loading').style.display = 'none';
+
+  const box     = document.getElementById('resultBox');
+  const verdict = document.getElementById('resultVerdict');
+
+  if (data.rf_result === 'FAKE') {
+    box.className = 'result-box fake';
+    verdict.className = 'result-verdict fake';
+    verdict.textContent = '⬤  FAKE NEWS';
+  } else {
+    box.className = 'result-box real';
+    verdict.className = 'result-verdict real';
+    verdict.textContent = '⬤  REAL NEWS';
+  }
+
+  document.getElementById('nbDetail').textContent =
+    `Naive Bayes : ${data.nb_result} — ${data.nb_confidence}% confiance`;
+  document.getElementById('rfDetail').textContent =
+    `Random Forest : ${data.rf_result} — ${data.rf_confidence}% confiance`;
+
+  document.getElementById('progressBars').innerHTML = `
+    <div class="bar-row">
+      <span class="bar-lbl fake">FAKE</span>
+      <div class="bar-bg"><div class="bar-fill fake" style="width:${data.rf_fake_pct}%"></div></div>
+      <span class="bar-pct">${data.rf_fake_pct}%</span>
+    </div>
+    <div class="bar-row">
+      <span class="bar-lbl real">REAL</span>
+      <div class="bar-bg"><div class="bar-fill real" style="width:${data.rf_real_pct}%"></div></div>
+      <span class="bar-pct">${data.rf_real_pct}%</span>
+    </div>`;
+}
+
+/* ── CHARTS ── */
+const D = window.CHART_DATA;
+
+Chart.defaults.color = '#64748b';
+Chart.defaults.font.family = "'DM Sans', sans-serif";
+Chart.defaults.font.size = 11;
+
+/* Chart 1 : Métriques */
+new Chart(document.getElementById('chartMetrics'), {
+  type: 'bar',
+  data: {
+    labels: D.labels,
+    datasets: [
+      { label:'Naive Bayes',    data:D.nb_vals, backgroundColor:'rgba(59,130,246,.7)',  borderColor:'rgba(59,130,246,1)',  borderWidth:1, borderRadius:4 },
+      { label:'Random Forest',  data:D.rf_vals, backgroundColor:'rgba(16,185,129,.7)',  borderColor:'rgba(16,185,129,1)',  borderWidth:1, borderRadius:4 }
+    ]
+  },
+  options: {
+    responsive:true, maintainAspectRatio:false,
+    plugins: {
+      legend:{ position:'top', labels:{ boxWidth:10, padding:12, color:'#94a3b8' }},
+      tooltip:{ callbacks:{ label: ctx => ` ${ctx.dataset.label}: ${ctx.parsed.y}%` }}
+    },
+    scales: {
+      x:{ grid:{ color:'rgba(255,255,255,.04)' }, ticks:{ color:'#64748b' }},
+      y:{ min:93, max:101, grid:{ color:'rgba(255,255,255,.04)' }, ticks:{ color:'#64748b', callback: v => v+'%' }}
+    }
+  }
+});
+
+/* Chart 3 : Distribution */
+new Chart(document.getElementById('chartDist'), {
+  type: 'doughnut',
+  data: {
+    labels: ['FAKE','REAL'],
+    datasets:[{
+      data:[D.ds_fake, D.ds_real],
+      backgroundColor:['rgba(239,68,68,.75)','rgba(16,185,129,.75)'],
+      borderColor:['rgba(239,68,68,1)','rgba(16,185,129,1)'],
+      borderWidth:1, hoverOffset:6
+    }]
+  },
+  options: {
+    responsive:true, maintainAspectRatio:false, cutout:'62%',
+    plugins:{
+      legend:{ position:'bottom', labels:{ color:'#94a3b8', boxWidth:10, padding:14 }},
+      tooltip:{ callbacks:{ label: ctx => {
+        const total = ctx.dataset.data.reduce((a,b)=>a+b,0);
+        const pct   = ((ctx.parsed/total)*100).toFixed(1);
+        return ` ${ctx.label}: ${ctx.parsed.toLocaleString()} (${pct}%)`;
+      }}}
+    }
+  }
+});
+
+/* Chart 4 : Feature importance */
+new Chart(document.getElementById('chartFeatures'), {
+  type: 'bar',
+  data: {
+    labels: D.feat_labels,
+    datasets:[{
+      data: D.feat_values,
+      backgroundColor:'rgba(239,68,68,.65)',
+      borderColor:'rgba(239,68,68,1)',
+      borderWidth:1, borderRadius:3
+    }]
+  },
+  options: {
+    indexAxis:'y', responsive:true, maintainAspectRatio:false,
+    plugins:{
+      legend:{ display:false },
+      tooltip:{ callbacks:{ label: ctx => ` Importance: ${ctx.parsed.x.toFixed(3)}` }}
+    },
+    scales:{
+      x:{ grid:{ color:'rgba(255,255,255,.04)' }, ticks:{ color:'#64748b' }},
+      y:{ grid:{ display:false }, ticks:{ color:'#94a3b8', font:{ size:10 }}}
+    }
+  }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,60 @@
+{
+  "metrics": {
+    "Accuracy": [
+      94.6,
+      98.0
+    ],
+    "Precision": [
+      94.7,
+      98.5
+    ],
+    "Recall": [
+      94.9,
+      97.7
+    ],
+    "F1-Score": [
+      94.8,
+      98.1
+    ]
+  },
+  "confusion": {
+    "tp": 4586,
+    "fp": 72,
+    "fn": 110,
+    "tn": 4212
+  },
+  "features": {
+    "labels": [
+      "said",
+      "via",
+      "image",
+      "minister",
+      "image via",
+      "president donald",
+      "like",
+      "wednesday",
+      "said statement",
+      "tuesday"
+    ],
+    "values": [
+      0.0619,
+      0.0325,
+      0.0231,
+      0.0172,
+      0.0172,
+      0.0159,
+      0.0153,
+      0.0136,
+      0.0124,
+      0.0114
+    ]
+  },
+  "dataset": {
+    "total": 44898,
+    "fake": 23481,
+    "real": 21417,
+    "fake_pct": 52.3,
+    "real_pct": 47.7,
+    "split": "80 / 20"
+  }
+}
